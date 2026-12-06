@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger AI: an AI bookkeeper that posts balanced entries</title>
+<meta name="description" content="A fine-tuned 3B model reads each bank statement line. A deterministic ledger engine does the VAT, debits and credits, so the books always balance. Try it with a sample UAE statement.">
+<meta property="og:title" content="Ledger AI: an AI bookkeeper that posts balanced entries">
+<meta property="og:description" content="Same 3B model: 4.3% exact match before fine-tuning, 94.0% after. The model classifies, plain code does the accounting.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317694f'/%3E%3Cpath d='M10 8h9a3 3 0 0 1 3 3v13h-9a3 3 0 0 1-3-3V8z M13 13h6 M13 17h6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSans-Regular.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSans-Medium.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSans-SemiBold.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:700;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSans-Bold.woff2) format('woff2')}
+:root{
+  --font:"IBM Plex Sans","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --bg:#ffffff;--tint:#f6f7f9;--ink:#121826;--ink-2:#344054;--muted:#667085;--faint:#98a2b3;
+  --rule:#e5e8ee;--rule-strong:#d0d5dd;
+  --accent:#17694f;--accent-hover:#0f5440;--accent-soft:#e6f2ed;
+  --red:#b42318;--green:#067647;--green-soft:#dcfae6;
+  --focus:0 0 0 3px rgba(23,105,79,.3);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--font);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:none;box-shadow:var(--focus);border-radius:6px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+.ic{width:18px;height:18px;flex:none}
+
+/* ---------- header ---------- */
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.top-in{display:flex;align-items:center;gap:28px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em;text-decoration:none}
+.mark{width:30px;height:30px;border-radius:8px;background:var(--accent);color:#fff;display:grid;place-items:center}
+.top nav{display:flex;gap:24px;margin-left:auto;font-size:15px;color:var(--ink-2)}
+.top nav a{text-decoration:none;padding:6px 2px}
+.top nav a:hover{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 24px;border-radius:10px;background:var(--accent);color:#fff;font:600 16px/1 var(--font);text-decoration:none;border:1px solid transparent;transition:background .12s}
+.btn:hover{background:var(--accent-hover)}
+.btn.sm{height:38px;padding:0 18px;font-size:15px}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule-strong)}
+.btn.ghost:hover{background:var(--tint)}
+
+/* ---------- hero ---------- */
+.hero{padding:72px 0 80px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:64px;align-items:center}
+h1{font-size:clamp(36px,5.2vw,58px);line-height:1.04;letter-spacing:-.03em;font-weight:600;margin:0 0 22px}
+.lead{font-size:19px;line-height:1.55;color:var(--ink-2);margin:0 0 30px;max-width:52ch}
+.cta-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.cta-note{margin:14px 0 0;font-size:14.5px;color:var(--muted)}
+.proof{margin-top:34px;padding-top:20px;border-top:1px solid var(--rule);font-size:15.5px;color:var(--ink-2);max-width:52ch}
+.proof b{color:var(--ink);font-weight:600}
+.proof a{color:var(--accent);font-weight:500}
+
+/* the example sheet */
+.sheet{margin:0;background:#fff;border:1px solid var(--rule-strong);border-radius:14px;box-shadow:0 18px 48px rgba(16,24,40,.09);overflow:hidden}
+.band{padding:16px 20px}
+.band-label{font-size:13.5px;color:var(--muted);font-weight:500;margin-bottom:8px}
+.stmt{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:baseline;font-size:15px}
+.stmt .d{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stmt .t{font-weight:500;overflow-wrap:anywhere}
+.neg{color:var(--red);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.step{display:flex;align-items:center;gap:10px;padding:0 20px;height:38px;background:var(--tint);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-size:13.5px;color:var(--ink-2);font-weight:500}
+.step svg{color:var(--accent)}
+pre.json{margin:0;font:13.5px/1.55 ui-monospace,"Cascadia Mono","SF Mono",Consolas,monospace;color:var(--ink-2);white-space:pre-wrap}
+pre.json i{font-style:normal;color:var(--accent)}
+.band.entry{padding:0}
+.journal{width:100%;border-collapse:collapse;font-size:15px}
+.journal th{background:var(--tint);color:var(--muted);font-size:13px;font-weight:500;text-align:left;padding:6px 20px;border-top:1px solid var(--rule)}
+.journal td{padding:8px 20px;border-top:1px solid var(--rule)}
+.journal .num{text-align:right;width:110px;font-variant-numeric:tabular-nums;border-left:1px solid var(--rule)}
+.journal th.num{text-align:right}
+.journal .cr td:first-child{padding-left:44px}
+.journal .code{display:inline-block;min-width:44px;margin-right:6px;color:var(--faint);font-variant-numeric:tabular-nums}
+.journal .total td{border-top:1px solid var(--ink);border-bottom:4px double var(--ink);font-weight:700;padding-top:10px;padding-bottom:10px}
+.okline{display:flex;align-items:center;gap:8px;padding:11px 20px;background:var(--green-soft);color:var(--green);font-weight:600;font-size:14.5px}
+
+/* page-load reveal (once) */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sheet>*{opacity:0;animation:rise .55s ease forwards}
+.sheet>:nth-child(1){animation-delay:.1s}.sheet>:nth-child(2){animation-delay:.35s}.sheet>:nth-child(3){animation-delay:.6s}
+.sheet>:nth-child(4){animation-delay:.85s}.sheet>:nth-child(5){animation-delay:1.1s}.sheet>:nth-child(6){animation-delay:1.35s}
+
+/* ---------- sections ---------- */
+section{padding:84px 0}
+section.tint{background:var(--tint)}
+h2{font-size:clamp(28px,3.6vw,38px);line-height:1.15;letter-spacing:-.02em;font-weight:600;margin:0 0 14px;max-width:24ch}
+.intro{color:var(--ink-2);max-width:62ch;margin:0 0 44px;font-size:18px}
+
+.flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:0;counter-reset:f}
+.flow li{position:relative;padding:34px 22px 0 0;counter-increment:f}
+.flow li::before{content:"";position:absolute;top:13px;left:0;right:0;height:2px;background:var(--rule-strong)}
+.flow li::after{content:counter(f);position:absolute;top:0;left:0;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:600;font-size:14px;display:grid;place-items:center}
+.flow li:last-child::before{right:auto;width:40px}
+.flow h3{margin:0 0 6px;font-size:17px;font-weight:600;letter-spacing:-.005em}
+.flow p{margin:0;font-size:15px;line-height:1.55;color:var(--ink-2)}
+
+.rows{border-top:1px solid var(--rule-strong)}
+.row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;padding:24px 0;border-bottom:1px solid var(--rule)}
+.row h3{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.row p{margin:0;color:var(--ink-2)}
+
+.tablewrap{background:#fff;border:1px solid var(--rule-strong);border-radius:12px;overflow:hidden;overflow-x:auto}
+.res{width:100%;border-collapse:collapse;min-width:520px}
+.res th{background:var(--tint);color:var(--muted);font-size:14px;font-weight:500;text-align:left;padding:12px 24px;border-bottom:1px solid var(--rule-strong)}
+.res td{padding:16px 24px 20px;border-top:1px solid var(--rule);vertical-align:top}
+.res tr:first-child td{border-top:0}
+.res td+td,.res th+th{border-left:1px solid var(--rule)}
+.res .metric{font-weight:500}
+.res .metric small{display:block;color:var(--muted);font-weight:400;font-size:14px;margin-top:2px}
+.res .v{display:block;font-size:22px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-bottom:8px}
+.res .after .v{color:var(--accent)}
+.res .bar{display:block;height:4px;border-radius:2px;background:var(--rule-strong)}
+.res .after .bar{background:var(--accent)}
+.res col.m{width:42%}
+
+.limits{margin-top:36px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px}
+.limits h3{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.limits ul{margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:10px}
+
+.know{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--rule-strong)}
+.know div{padding:24px 28px 0 0}
+.know div+div{padding-left:28px;border-left:1px solid var(--rule)}
+.know h3{margin:0 0 6px;font-size:17px;font-weight:600}
+.know p{margin:0;font-size:15.5px;color:var(--ink-2)}
+
+.final{text-align:center;padding:96px 0}
+.final h2{margin:0 auto 14px;max-width:26ch}
+.final p{color:var(--ink-2);margin:0 auto 30px;max-width:48ch}
+.final .cta-row{justify-content:center}
+footer{border-top:1px solid var(--rule);padding:30px 0 44px;font-size:15px;color:var(--muted)}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+footer .links{display:flex;gap:20px}
+footer a{color:var(--ink-2);text-decoration:none;font-weight:500}
+footer a:hover{color:var(--accent)}
+
+/* ---------- responsive ---------- */
+@media (max-width:980px){
+  .hero{padding:44px 0 56px}.hero-grid{grid-template-columns:1fr;gap:44px}
+  .top nav{display:none}.top-in{justify-content:space-between}
+  .flow{grid-template-columns:1fr;gap:0}
+  .flow li{padding:0 0 26px 44px}
+  .flow li::before{top:0;bottom:0;left:13px;right:auto;width:2px;height:auto}
+  .flow li:last-child::before{display:none}
+  .row,.limits{grid-template-columns:1fr;gap:8px}
+  .know{grid-template-columns:1fr}.know div,.know div+div{padding:20px 0 0;border-left:0}
+  section{padding:60px 0}
+}
+@media (max-width:520px){.wrap{padding:0 18px}.stmt{grid-template-columns:1fr auto}.stmt .d{grid-column:1/-1}.journal .num{width:84px}.journal td,.journal th{padding-left:14px;padding-right:14px}.journal .cr td:first-child{padding-left:28px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sheet>*{animation:none;opacity:1}.btn{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="/"><span class="mark" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M9 9h6M9 13h6"/></svg></span>Ledger AI</a>
+    <nav aria-label="Page sections"><a href="#how">How it works</a><a href="#results">Results</a><a href="#inside">What's inside</a></nav>
+    <a class="btn sm" href="/app#import">Try it now</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>Turn a bank statement into balanced books.</h1>
+      <p class="lead">Ledger AI reads each line with a fine-tuned 3B model and posts a double-entry journal for UAE small businesses. The model only classifies. Plain code does the VAT, the debits and the credits, so the books always balance. Anything doubtful waits for a person.</p>
+      <div class="cta-row">
+        <a class="btn" href="/app#import">Try it now</a>
+        <a class="btn ghost" href="#how">See how it works</a>
+      </div>
+      <p class="cta-note">No sign-up. One click loads a sample UAE bank statement into your own private workspace.</p>
+      <p class="proof">The same 3B model gets <b>4.3%</b> of lines fully right before fine-tuning and <b>94.0%</b> after, on 300 held-out lines. <a href="#results">See the results and their limits</a>.</p>
+    </div>
+
+    <figure class="sheet" aria-label="Example: one bank statement line becomes a balanced journal entry">
+      <div class="band">
+        <div class="band-label">A line from the bank statement</div>
+        <div class="stmt"><span class="d">2 Oct 2026</span><span class="t">POS 4521 ENOC 1043 DXB AE XXXX2210</span><span class="neg">&minus;210.00</span></div>
+      </div>
+      <div class="step"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14m0 0-5-5m5 5 5-5"/></svg>Fine-tuned model answers four questions, with no numbers</div>
+      <div class="band">
+<pre class="json">{ <i>"account"</i>: "6110", <i>"vat"</i>: "SR",
+  <i>"counterparty"</i>: "ENOC", <i>"needs_review"</i>: false }</pre>
+      </div>
+      <div class="step"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14m0 0-5-5m5 5 5-5"/></svg>Ledger engine builds the journal entry</div>
+      <div class="band entry">
+        <table class="journal">
+          <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+          <tbody>
+            <tr><td><span class="code">6110</span>Fuel &amp; Vehicle</td><td class="num">200.00</td><td class="num"></td></tr>
+            <tr><td><span class="code">1210</span>VAT Input Recoverable</td><td class="num">10.00</td><td class="num"></td></tr>
+            <tr class="cr"><td><span class="code">1010</span>Bank</td><td class="num"></td><td class="num">210.00</td></tr>
+            <tr class="total"><td>Total</td><td class="num">210.00</td><td class="num">210.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="okline"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Debits equal credits</div>
+    </figure>
+  </div>
+</section>
+
+<section class="tint" id="how">
+  <div class="wrap">
+    <h2>How a bank line becomes a journal entry</h2>
+    <p class="intro">The model never sees or writes an amount. It decides what a line is. Everything numeric is deterministic code that can be tested.</p>
+    <ol class="flow">
+      <li><h3>Vendor memory</h3><p>Vendors a person has confirmed before are posted straight away.</p></li>
+      <li><h3>Fine-tuned model</h3><p>Returns an account, a VAT code and a vendor name for everything else.</p></li>
+      <li><h3>Validator</h3><p>Rejects impossible answers, such as sales revenue on a payment out.</p></li>
+      <li><h3>Ledger engine</h3><p>Works out VAT in whole fils and builds a balanced journal entry.</p></li>
+      <li><h3>Review queue</h3><p>Unsure or invalid lines wait for a person. Their fix is remembered.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Built so a wrong guess cannot hurt the books</h2>
+    <p class="intro">Language models make mistakes. The design assumes it and limits what a mistake can do.</p>
+    <div class="rows">
+      <div class="row"><h3>The model has one narrow job</h3><p>Four answers per line: account, VAT code, vendor name and whether a person should look. It does no arithmetic, because models are unreliable at it.</p></div>
+      <div class="row"><h3>Every entry balances by construction</h3><p>Amounts are whole fils computed by code. A wrong category can put a line in the wrong account, but it can never unbalance the books.</p></div>
+      <div class="row"><h3>Doubtful lines go to a person</h3><p>Invalid output, low confidence and ambiguous descriptions land in the review queue. They never reach the ledger unchecked.</p></div>
+      <div class="row"><h3>History is never overwritten</h3><p>A correction voids the old entry and posts a new one, and every step is written to an audit log.</p></div>
+      <div class="row"><h3>Every fix teaches the system</h3><p>Correct one vendor once and the matching lines are fixed too. Each human decision is saved in the training format for the next fine-tune.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="tint" id="results">
+  <div class="wrap">
+    <h2>Same model, before and after fine-tuning</h2>
+    <p class="intro">Both models got the same prompt, chart of accounts and JSON schema on 300 held-out bank lines, 75 of them from vendors that never appeared in training.</p>
+    <div class="tablewrap">
+      <table class="res">
+        <colgroup><col class="m"><col><col></colgroup>
+        <thead><tr><th>Measure</th><th>Base 3B, no fine-tuning</th><th>Fine-tuned 3B</th></tr></thead>
+        <tbody>
+          <tr><td class="metric">Exact match<small>Account, VAT code and review flag all correct</small></td><td><span class="v">4.3%</span><span class="bar" style="width:4.3%"></span></td><td class="after"><span class="v">94.0%</span><span class="bar" style="width:94%"></span></td></tr>
+          <tr><td class="metric">Auto-post precision<small>Of lines posted without a person, how many are fully right</small></td><td><span class="v">5.0%</span><span class="bar" style="width:5%"></span></td><td class="after"><span class="v">94.5%</span><span class="bar" style="width:94.5%"></span></td></tr>
+          <tr><td class="metric">Valid, balanced entries<small>Output that passes every rule and balances</small></td><td><span class="v">96.3%</span><span class="bar" style="width:96.3%"></span></td><td class="after"><span class="v">100%</span><span class="bar" style="width:100%"></span></td></tr>
+          <tr><td class="metric">Vendors never seen in training<small>Exact match on the 75 held-out lines</small></td><td><span class="v">0.0%</span><span class="bar" style="width:.6%"></span></td><td class="after"><span class="v">78.7%</span><span class="bar" style="width:78.7%"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="limits">
+      <h3>What these numbers do not show</h3>
+      <ul>
+        <li>The test lines are synthetic UAE bank statements from the same generator as the training data. Real statements are messier, so expect lower accuracy.</li>
+        <li>On vendors it saw in training the model scores about 99%. On unseen vendors it scores 78.7%, and some of those mistakes are confident, so they are posted without a flag. Vendor memory and the review queue exist for this reason.</li>
+        <li>VAT treatment is simplified for a demo and is not tax advice. No frontier-model baseline has been run.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="inside">
+  <div class="wrap">
+    <h2>What's inside</h2>
+    <p class="intro">Everything from the training data to the interface was built for this project.</p>
+    <div class="rows">
+      <div class="row"><h3>Model</h3><p>Qwen2.5-3B-Instruct, fine-tuned with QLoRA (Unsloth) on 3,000 generated UAE bank lines. Labels come from rules and every example passes through the ledger engine before it is kept.</p></div>
+      <div class="row"><h3>Serving</h3><p>vLLM with guided JSON decoding, so the model can only return the four expected fields. Runs on a Modal GPU that shuts down when idle.</p></div>
+      <div class="row"><h3>App</h3><p>Node.js, Express and MySQL. A private workspace for every visitor, optional accounts, CSV import, review queue, journal ledger, trial balance, vendor memory and a training-data export.</p></div>
+      <div class="row"><h3>Engineering checks</h3><p>Automated tests for the posting engine, the CSV parser, account security, data isolation between visitors and rate limits, run against a real MySQL server. The prompt used in the app is byte-for-byte identical to the one used in training.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="tint">
+  <div class="wrap">
+    <h2>Before you try it</h2>
+    <p class="intro">Three things worth knowing so the demo behaves the way you expect.</p>
+    <div class="know">
+      <div><h3>The first upload can be slow</h3><p>The model runs on a GPU that sleeps when idle. If nobody has used it for a few minutes, the first upload can take up to two minutes to wake it.</p></div>
+      <div><h3>Your workspace is private</h3><p>Every visitor gets their own, tied to their browser and deleted after a week without use. Daily limits keep the demo free to run. Please still use the sample data, not real bank statements.</p></div>
+      <div><h3>Fix anything you disagree with</h3><p>Open the ledger, press Fix on a line, and tick Remember this vendor. The other lines from that vendor update too. Press Save my work to keep it all in a free account.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Load the sample statement and watch it post.</h2>
+    <p>Forty-three lines go in. Most are posted automatically, and the rest wait for you in the review queue.</p>
+    <div class="cta-row"><a class="btn" href="/app#import">Try it now</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Built by Abdoul Salam, a full-stack developer in Dubai. Model, ledger engine and app, end to end.</span>
+    <span class="links" id="links"></span>
+  </div>
+</footer>
+
+<script>
+// Add your own links here. Empty ones are not shown.
+const LINKS = { GitHub: '', LinkedIn: '', Email: '' };
+document.getElementById('links').innerHTML = Object.entries(LINKS).filter(([, v]) => v)
+  .map(([k, v]) => `<a href="${v.includes('@') && !v.startsWith('http') ? 'mailto:' + v : v}">${k}</a>`).join('');
+</script>
+</body>
+</html>

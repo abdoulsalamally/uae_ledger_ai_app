@@ -1,0 +1,17 @@
+{
+  "name": "ledger-ai",
+  "version": "2.0.0",
+  "description": "AI bookkeeper: fine-tuned model proposes entries, deterministic ledger engine posts them. Private workspaces, MySQL, optional accounts.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-engine.js && node test-api.js",
+    "test:api": "node test-api.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "csv-parse": "^5.6.0",
+    "express": "^4.21.2",
+    "mysql2": "^3.11.0"
+  }
+}
