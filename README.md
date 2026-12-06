@@ -39,6 +39,25 @@ The application and model-training pipeline are maintained in separate repositor
 - **Application:** this repository — Node.js, Express, and MySQL.
 - **Model and training pipeline:** [UAE Ledger fine-tuned Qwen model](https://github.com/abdoulsalamally/uae_ledger_ai_finetuned_model_Qwen2.5-3B-Instruct).
 
+## Project origin and development journey
+
+Ledger AI grew out of an earlier exploration of how a compact language model could understand and classify bank transactions for UAE small businesses. The model research, accounting taxonomy work, synthetic-data generation, fine-tuning experiments, and evaluation pipeline predate the development of this application repository.
+
+The application was built later as the product layer around that earlier model work. It connects model inference to a practical bookkeeping workflow, while keeping financial calculations and ledger integrity inside deterministic application code.
+
+The two repositories therefore document different stages of one connected project—not two unrelated products:
+
+1. **Earlier model engineering:** define the transaction-classification task, build the chart-of-accounts labels and synthetic datasets, fine-tune Qwen 2.5 3B, evaluate its outputs, and prepare an inference endpoint.
+2. **Application engineering:** build the CSV ingestion and workspace experience, integrate the model endpoint, validate classifications, apply deterministic VAT and double-entry rules, and support human review.
+3. **System integration:** connect the two components through an OpenAI-compatible inference interface, with the model proposing classifications and the application enforcing accounting rules.
+
+GitHub repository creation or publication dates should not be read as the start dates of the underlying work. The model repository preserves the earlier experimentation; this repository documents the later application integration.
+
+### Explore both parts of the project
+
+- [Ledger AI application — Node.js, Express, and MySQL](https://github.com/abdoulsalamally/uae_ledger_ai_app)
+- [Ledger AI model engineering — Qwen 2.5 3B fine-tuning and evaluation](https://github.com/abdoulsalamally/uae_ledger_ai_finetuned_model_Qwen2.5-3B-Instruct)
+
 ## Key engineering features
 
 ### Transaction classification and ledger posting
