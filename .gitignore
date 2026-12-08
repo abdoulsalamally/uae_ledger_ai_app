@@ -1,0 +1,8 @@
+node_modules/
+data/*.db
+data/*.db-*
+
+# Environment files (keep the example template)
+.env
+.env.*
+!.env.example

@@ -1,0 +1,24 @@
+{
+  "setup": "300 held-out synthetic UAE bank lines (75 from vendors never seen in training). Qwen2.5-3B-Instruct, QLoRA fine-tune on 3,000 examples, 2 epochs. Served with vLLM 0.34.0 on a free Colab T4 with guided JSON decoding. Same system prompt and JSON schema for both rows.",
+  "models": [
+    {
+      "tag": "Base 3B (no fine-tune)",
+      "n": 300, "json_valid": 100.0, "rule_valid": 96.3, "balanced": 96.3, "account_acc": 26.0, "vat_acc": 23.3,
+      "review_flag_acc": 67.3, "exact_match": 4.3, "auto_post_rate": 66.3, "auto_post_precision": 5.0,
+      "unseen_vendor_exact": 0.0, "p50_latency_s": 1.869, "p95_latency_s": 2.289
+    },
+    {
+      "tag": "Ledger AI 3B (fine-tuned)",
+      "n": 300, "json_valid": 100.0, "rule_valid": 100.0, "balanced": 100.0, "account_acc": 94.0, "vat_acc": 96.3,
+      "review_flag_acc": 99.3, "exact_match": 94.0, "auto_post_rate": 97.7, "auto_post_precision": 94.5,
+      "unseen_vendor_exact": 78.7, "seen_vendor_exact": 99.1, "p50_latency_s": 1.545, "p95_latency_s": 1.818
+    }
+  ],
+  "caveats": [
+    "The test set comes from the same generator as the training data, so these scores are for synthetic UAE statements. Real statements are messier; expect lower accuracy until the correction loop adds real data.",
+    "seen_vendor_exact (99.1%) is derived: (282 exact of 300 minus 59 exact of 75 unseen) / 225 seen.",
+    "Latency was measured on a shared free T4 with an untuned vLLM; it is not a production figure.",
+    "VAT treatment is simplified for a demo (e.g. foreign SaaS as out of scope, no reverse charge). Not tax advice.",
+    "No frontier-model baseline has been run yet."
+  ]
+}

@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger AI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317694f'/%3E%3Cpath d='M10 8h9a3 3 0 0 1 3 3v13h-9a3 3 0 0 1-3-3V8z M13 13h6 M13 17h6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('ledger-theme')==='dark'?'dark':'light'}catch(e){}</script>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSans-Regular.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSans-Medium.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSans-SemiBold.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:700;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSans-Bold.woff2) format('woff2')}
+:root{
+  --font:"IBM Plex Sans","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"SF Pro Text",Roboto,"Helvetica Neue",sans-serif;
+  --bg:#f6f7f9;--surface:#fff;--ink:#121826;--ink-2:#344054;--muted:#667085;--faint:#98a2b3;
+  --rule:#e5e8ee;--rule-strong:#d0d5dd;
+  --accent:#17694f;--accent-hover:#0f5440;--accent-soft:#e6f2ed;--accent-ink:#fff;
+  --amber:#b54708;--amber-soft:#fef0c7;--red:#b42318;--red-soft:#fee4e2;--green:#067647;--green-soft:#dcfae6;
+  --bar-dr:#7cc2a6;--bar-cr:#b5bcc8;--shadow:0 1px 2px rgba(16,24,40,.06);--focus:0 0 0 3px rgba(23,105,79,.28);
+  color-scheme:light;
+}
+[data-theme=dark]{
+  --bg:#0d1117;--surface:#161b22;--ink:#e6edf3;--ink-2:#c3ccd6;--muted:#8b97a5;--faint:#6b7684;
+  --rule:#262d36;--rule-strong:#343d49;
+  --accent:#3fb68b;--accent-hover:#5bcba1;--accent-soft:#12302a;--accent-ink:#06150f;
+  --amber:#f5b94a;--amber-soft:#3a2b0b;--red:#ff8a80;--red-soft:#3d1a17;--green:#4ade80;--green-soft:#10301f;
+  --bar-dr:#2f8f70;--bar-cr:#4a5563;--shadow:none;--focus:0 0 0 3px rgba(63,182,139,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:none;box-shadow:var(--focus)}
+.ic{width:18px;height:18px;flex:none}
+.muted{color:var(--muted)}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--rule);padding:18px 14px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-weight:700;font-size:16px;letter-spacing:-.01em;color:inherit;text-decoration:none}
+.brand-mark{width:30px;height:30px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.nav-group{margin:16px 0 4px;padding:0 10px;font-size:12.5px;color:var(--faint);font-weight:600}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:var(--ink-2);text-decoration:none;font-weight:550}
+.nav a:hover{background:var(--bg)}
+.nav a[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
+.nav .badge{margin-left:auto;background:var(--amber-soft);color:var(--amber);border-radius:999px;font-size:12px;font-weight:700;padding:1px 8px;font-variant-numeric:tabular-nums}
+.side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:10px}
+.model{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.35}
+.dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--faint)}
+.model.ok .dot{background:var(--green)}.model.warn .dot{background:var(--amber)}.model.bad .dot{background:var(--red)}
+.model b{display:block;font-weight:650}.model span{color:var(--muted)}
+.model.idle .dot{background:var(--faint)}
+.model .mtext{min-width:0;flex:1}
+.model .btn{margin-top:6px}
+.mtimer{font-variant-numeric:tabular-nums;font-weight:650;color:var(--ink)}
+.dot.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(181,71,8,.45)}50%{box-shadow:0 0 0 6px rgba(181,71,8,0)}}
+.mbar{height:6px;border-radius:3px;background:var(--rule);overflow:hidden;margin-top:6px}
+.mbar i{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .9s linear}
+.mbar.indet i{width:35%;animation:slide 1.6s ease-in-out infinite;transition:none}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+.wake{border-left:3px solid var(--amber)}
+.wake.bad{border-left-color:var(--red)}
+.wake-grid{display:grid;grid-template-columns:150px 1fr;gap:24px;align-items:center}
+.wake-timer{text-align:center}
+.wake-timer .t{display:block;font-size:44px;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.wake-timer .sub{display:block;margin-top:6px;color:var(--muted);font-size:13px}
+.wake h2{margin:0 0 4px;font-size:18px}
+.wake .stage{margin:0 0 4px;font-weight:600;color:var(--ink-2)}
+.wake .mbar{height:8px;margin:12px 0}
+.wake .tip{margin:0;padding-top:12px;border-top:1px solid var(--rule);color:var(--ink-2);font-size:14px;min-height:3.2em}
+.wake .tip b{color:var(--accent)}
+.wake .row-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+@media (max-width:640px){.wake-grid{grid-template-columns:1fr;gap:12px}.wake-timer{text-align:left}.wake-timer .t{font-size:36px}}
+@media (prefers-reduced-motion:reduce){.dot.pulse,.mbar.indet i{animation:none}.mbar i{transition:none}}
+.theme{display:flex;align-items:center;gap:8px;background:none;border:0;padding:6px 8px;margin:0 -8px;border-radius:8px;color:var(--muted);cursor:pointer;font-size:13px}
+.theme:hover{background:var(--bg);color:var(--ink)}
+.acct{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.35;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.acct b{font-weight:650;overflow-wrap:anywhere}.acct span{color:var(--muted)}
+.acct .btn{margin-top:4px}
+.acct a{color:var(--accent);font-weight:600;text-decoration:none;cursor:pointer}.acct a:hover{text-decoration:underline}
+dialog{border:1px solid var(--rule);border-radius:14px;padding:0;background:var(--surface);color:var(--ink);width:min(420px,calc(100vw - 32px));box-shadow:0 24px 60px rgba(16,24,40,.28)}
+dialog::backdrop{background:rgba(16,24,40,.45)}
+dialog form{padding:24px;display:grid;gap:14px}
+dialog h2{margin:0;font-size:20px;font-weight:650;letter-spacing:-.01em}
+dialog p{margin:0;color:var(--muted);font-size:14px}
+dialog .row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:4px}
+.link{background:none;border:0;padding:0;color:var(--accent);font-weight:600;cursor:pointer}.link:hover{text-decoration:underline}
+.topbar{display:none}
+.scrim{display:none}
+.wrap{max-width:1080px;margin:0 auto;padding:30px 32px 64px}
+.page-head{margin-bottom:22px}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px;font-weight:680;letter-spacing:-.015em}
+.page-desc{color:var(--muted);margin:0;max-width:64ch}
+.loading{color:var(--muted);padding:40px 0}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 16px;border-radius:8px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer;transition:background .12s}
+.btn:hover{background:var(--accent-hover)}
+.btn.secondary{background:var(--surface);color:var(--ink);border-color:var(--rule-strong)}
+.btn.secondary:hover{background:var(--bg)}
+.btn.sm{height:30px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.55;cursor:wait}
+.link-danger{background:none;border:0;padding:0;color:var(--red);cursor:pointer;font-weight:600}
+.link-danger:hover{text-decoration:underline}
+select,input[type=text],input[type=search],input[type=email],input[type=password]{height:38px;padding:0 11px;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);min-width:0;width:100%}
+select:hover,input:hover{border-color:var(--faint)}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field>span{font-size:13px;color:var(--muted);font-weight:600}
+.check{display:flex;align-items:center;gap:8px;color:var(--ink-2);cursor:pointer}
+.check input{width:16px;height:16px;accent-color:var(--accent)}
+
+/* ---------- panels ---------- */
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:20px 22px;margin-bottom:16px}
+.panel h2{font-size:16px;margin:0 0 6px;font-weight:650}
+.panel p{margin:0 0 14px}
+.strip{display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border:1px solid var(--rule);border-radius:12px;margin-bottom:16px;overflow:hidden}
+.strip div{padding:14px 18px;border-left:1px solid var(--rule)}
+.strip div:first-child{border-left:0}
+.strip b{display:block;font-size:22px;font-weight:680;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.strip span{color:var(--muted);font-size:13px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:30px 16px;border:1.5px dashed var(--rule-strong);border-radius:10px;background:var(--bg);cursor:pointer;text-align:center}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop .ic{width:26px;height:26px;color:var(--accent);margin-bottom:4px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.steps{margin:0;padding:0;list-style:none;display:grid;gap:12px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;counter-increment:s}
+.steps li::before{content:counter(s);width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13px;display:grid;place-items:center}
+.alert{padding:11px 14px;border-radius:10px;margin-top:14px;font-size:14px}
+.alert.ok{background:var(--green-soft);color:var(--green)}.alert.warn{background:var(--amber-soft);color:var(--amber)}.alert.bad{background:var(--red-soft);color:var(--red)}
+.danger{margin-top:22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.empty{text-align:center;padding:56px 20px;background:var(--surface);border:1px solid var(--rule);border-radius:12px}
+.empty h2{margin:0 0 6px;font-size:17px}.empty p{margin:0 0 16px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:600;background:var(--bg);color:var(--ink-2);border:1px solid var(--rule);white-space:nowrap}
+.chip.rule{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.chip.human{background:var(--green-soft);color:var(--green);border-color:transparent}
+.chip.warn{background:var(--amber-soft);color:var(--amber);border-color:transparent;white-space:normal;height:auto;padding:1px 8px}
+.neg{color:var(--red)}.pos{color:var(--green)}
+
+/* ---------- review queue ---------- */
+.list{background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.item{padding:18px 22px;border-top:1px solid var(--rule);border-left:3px solid var(--amber)}
+.item:first-child{border-top:0}
+.item-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.item-title{font-weight:650;font-size:15px;overflow-wrap:anywhere}
+.item-sub{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:5px;color:var(--muted);font-size:13px}
+.amount{font-weight:680;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.amount small{font-weight:500;color:var(--muted);font-size:12px}
+.suggest{margin:10px 0 0;color:var(--ink-2);font-size:13.5px}
+.fields{display:grid;grid-template-columns:2fr 1.4fr 1.4fr;gap:12px;margin:14px 0}
+.item-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* ---------- ledger (journal) ---------- */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.search{position:relative;flex:1 1 240px;max-width:340px}
+.search .ic{position:absolute;left:11px;top:10px;color:var(--faint);width:17px;height:17px}
+.search input{padding-left:36px}
+.toolbar select{width:auto;min-width:200px;max-width:280px}
+.seg{display:inline-flex;border:1px solid var(--rule-strong);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:0 13px;height:36px;cursor:pointer;color:var(--ink-2);font-weight:550;border-left:1px solid var(--rule)}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.count{margin-left:auto;color:var(--muted);font-size:13px}
+.month{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 10px}
+.month h3{margin:0;font-size:15px;font-weight:650}.month span{color:var(--muted);font-size:13px}
+.entry{background:var(--surface);border:1px solid var(--rule);border-radius:10px;margin-bottom:12px;overflow:hidden;box-shadow:var(--shadow)}
+.e-head{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:12px 16px}
+.e-date{color:var(--muted);font-size:13px;line-height:1.25;font-variant-numeric:tabular-nums}
+.e-date b{display:block;color:var(--ink);font-size:20px;font-weight:680;line-height:1.1}
+.e-desc{font-weight:650;overflow-wrap:anywhere}
+.e-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.e-amt{font-weight:680;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.e-amt small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.journal{width:100%;border-collapse:collapse}
+.journal th{background:var(--bg);color:var(--muted);font-size:12.5px;font-weight:600;text-align:left;padding:6px 16px;border-top:1px solid var(--rule)}
+.journal td{padding:7px 16px;border-top:1px solid var(--rule)}
+.journal .num{text-align:right;width:150px;font-variant-numeric:tabular-nums;border-left:1px solid var(--rule)}
+.journal tr.cr td:first-child{padding-left:46px}
+.code{display:inline-block;min-width:40px;margin-right:8px;color:var(--faint);font-variant-numeric:tabular-nums}
+.journal tr.cr .code{min-width:36px}
+.editor{padding:14px 16px;border-top:1px solid var(--rule);background:var(--bg)}
+.editor .fields{margin-top:0}
+
+/* ---------- trial balance ---------- */
+.figures{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border:1px solid var(--rule);border-radius:12px;margin-bottom:16px;overflow:hidden}
+.figures div{padding:16px 22px;border-left:1px solid var(--rule)}
+.figures div:first-child{border-left:0}
+.figures span{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
+.figures b{font-size:24px;font-weight:680;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.figures .ok b{color:var(--green)}.figures .bad b{color:var(--red)}
+.tablewrap{background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden;overflow-x:auto}
+.tb{width:100%;border-collapse:collapse;min-width:560px}
+.tb thead th{background:var(--bg);color:var(--muted);font-size:13px;font-weight:600;text-align:left;padding:10px 20px;border-bottom:1px solid var(--rule-strong)}
+.tb thead th.num{text-align:right}
+.tb td{padding:9px 20px 13px;border-top:1px solid var(--rule)}
+.tb .num{position:relative;text-align:right;width:200px;font-variant-numeric:tabular-nums;border-left:1px solid var(--rule)}
+.tb .bar{position:absolute;right:20px;bottom:5px;height:3px;border-radius:2px}
+.tb .bar.dr{background:var(--bar-dr)}.tb .bar.cr{background:var(--bar-cr)}
+.tb .v{position:relative}
+.tb .group th{background:var(--bg);text-align:left;font-size:13.5px;font-weight:650;padding:11px 20px 7px;border-top:1px solid var(--rule-strong)}
+.tb .total td{border-top:1px solid var(--ink);border-bottom:4px double var(--ink);font-weight:700;font-size:16px;padding-top:13px;padding-bottom:13px}
+.banner{display:flex;gap:10px;align-items:center;padding:12px 16px;border-radius:10px;margin-top:14px;font-weight:600}
+.banner.ok{background:var(--green-soft);color:var(--green)}.banner.bad{background:var(--red-soft);color:var(--red)}
+
+/* ---------- model results ---------- */
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 14px;color:var(--ink-2);font-size:13.5px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.pair{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:center;padding:11px 0;border-top:1px solid var(--rule)}
+.pair:first-of-type{border-top:0}
+.pair-label{font-weight:600}
+.track{display:flex;align-items:center;gap:10px;margin:3px 0}
+.track i{display:block;height:12px;border-radius:3px;min-width:2px}
+.track b{font-size:13px;font-variant-numeric:tabular-nums;min-width:48px}
+.c-base{background:var(--rule-strong)}.c-ft{background:var(--accent)}
+.rtable{width:100%;border-collapse:collapse}
+.rtable th{text-align:left;color:var(--muted);font-size:13px;font-weight:600;padding:10px 20px;background:var(--bg);border-bottom:1px solid var(--rule-strong)}
+.rtable td{padding:10px 20px;border-top:1px solid var(--rule)}
+.rtable .num,.rtable th.num{text-align:right;font-variant-numeric:tabular-nums}
+.rtable td.hl{background:var(--accent-soft);font-weight:650}
+.delta{color:var(--green);font-weight:650}
+ul.cav{margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px}
+
+/* ---------- toasts ---------- */
+.toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:60;pointer-events:none}
+.toast{background:var(--ink);color:var(--surface);padding:11px 16px;border-radius:10px;max-width:380px;box-shadow:0 8px 24px rgba(16,24,40,.22);font-size:14px}
+
+/* ---------- responsive ---------- */
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;left:0;top:0;bottom:0;width:268px;transform:translateX(-102%);transition:transform .18s;z-index:50}
+  .side.open{transform:none;box-shadow:0 0 40px rgba(16,24,40,.3)}
+  .scrim.show{display:block;position:fixed;inset:0;background:rgba(16,24,40,.4);z-index:45}
+  .topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:30;font-weight:700}
+  .topbar button{background:none;border:0;padding:6px;border-radius:8px;cursor:pointer}
+  .wrap{padding:20px 16px 48px}
+  .strip{grid-template-columns:repeat(3,1fr)}
+  .strip div:nth-child(4){border-left:0}.strip div:nth-child(n+4){border-top:1px solid var(--rule)}
+  .fields{grid-template-columns:1fr}
+  .e-head{grid-template-columns:1fr auto}.e-date{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}.e-date b{font-size:15px}
+  .e-head .btn{grid-column:1/-1;justify-self:start}
+  .journal .num{width:84px;font-size:13.5px}.journal td,.journal th{padding-left:12px;padding-right:12px}
+  .journal tr.cr td:first-child{padding-left:26px}.code{min-width:0;margin-right:6px}
+  .figures{grid-template-columns:1fr}.figures div{border-left:0;border-top:1px solid var(--rule)}.figures div:first-child{border-top:0}
+  .pair{grid-template-columns:1fr;gap:6px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side" aria-label="Main menu">
+    <a class="brand" href="/" title="Back to the overview"><span class="brand-mark" id="brandMark"></span>Ledger AI</a>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <div class="acct" id="account"></div>
+      <div class="model" id="model"><span class="dot"></span><div><b>Checking model</b><span>&nbsp;</span></div></div>
+      <button class="theme" id="theme" type="button"></button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="main">
+    <div class="topbar"><button id="menuBtn" type="button" aria-label="Open menu"></button><span>Ledger AI</span></div>
+    <div class="wrap">
+      <header class="page-head"><h1 id="pageTitle"></h1><p class="page-desc" id="pageDesc"></p></header>
+      <main id="page"></main>
+    </div>
+  </div>
+</div>
+<dialog id="authDlg" aria-labelledby="authTitle">
+  <form id="authForm" novalidate>
+    <h2 id="authTitle">Save your work</h2>
+    <p id="authLead"></p>
+    <label class="field"><span>Email</span><input id="authEmail" type="email" autocomplete="email" required></label>
+    <label class="field"><span>Password</span><input id="authPass" type="password" minlength="8" required><small class="muted" id="authHint"></small></label>
+    <div class="alert bad" id="authErr" hidden style="margin:0"></div>
+    <div class="row"><button class="btn" id="authSubmit" type="submit">Create account</button><button class="link" id="authSwitch" type="button"></button></div>
+    <div class="row" style="margin-top:-4px"><button class="link" id="authCancel" type="button" style="color:var(--muted);font-weight:500">Cancel</button></div>
+  </form>
+</dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (c) => (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const api = async (url, opts) => {
+  const r = await fetch(url, opts && opts.body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts.body) } : opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
+  return j;
+};
+const svg = (d) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  mark: svg('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M9 9h6M9 13h6"/>'),
+  upload: svg('<path d="M12 16V4m0 0L8 8m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
+  review: svg('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>'),
+  book: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'),
+  scale: svg('<path d="M12 3v18M7 21h10M5 7h14"/><path d="M5 7l-3 7a4 4 0 0 0 6 0L5 7zM19 7l-3 7a4 4 0 0 0 6 0l-3-7z"/>'),
+  chart: svg('<path d="M3 3v18h18"/><path d="M7 15v3M12 9v9M17 5v13"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>'),
+  menu: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  check: svg('<path d="M20 6 9 17l-5-5"/>'),
+  alert: svg('<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'),
+};
+
+let COA = null, stats = {}, lastImport = null, ME = null, authMode = 'signup';
+const ensureCOA = async () => (COA = COA || (await api('/api/coa')));
+
+const PAGES = {
+  import: { title: 'Import', desc: 'Upload a bank statement. The model proposes an entry for every line and the ledger engine does the accounting.', icon: ICON.upload, group: 'Work', render: pageImport },
+  review: { title: 'Review queue', desc: 'Lines the model was unsure about. Confirm or correct each one and it is posted to the books.', icon: ICON.review, group: 'Work', render: pageReview },
+  ledger: { title: 'Ledger', desc: 'Every posted entry as a journal: debits on the left, credits indented on the right.', icon: ICON.book, group: 'Books', render: pageLedger },
+  tb: { title: 'Trial balance', desc: 'Closing balance of every account. Total debits must equal total credits.', icon: ICON.scale, group: 'Books', render: pageTB },
+  results: { title: 'Model results', desc: 'How the fine-tuned model performs against the same base model on 300 held-out lines.', icon: ICON.chart, group: 'Model', render: pageResults },
+};
+
+// ---------------------------------------------------------------- helpers
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
+const go = (page) => { if (location.hash === `#${page}`) render(); else location.hash = page; };
+const dateParts = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m, d, dt: new Date(y, m - 1, d) }; };
+const fmtDate = (iso) => dateParts(iso).dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const monthName = (iso) => dateParts(iso).dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const VAT_LABEL = { SR: 'SR: 5% VAT, recoverable', ZR: 'ZR: zero-rated', EX: 'EX: exempt', OOS: 'OOS: no VAT / out of scope', NR: 'NR: 5% VAT, not recoverable' };
+const VAT_CHIP = { SR: 'VAT 5%', ZR: 'Zero-rated', EX: 'VAT exempt', OOS: 'No VAT', NR: 'VAT not recoverable' };
+const SRC_CHIP = { model: ['Model', ''], mock: ['Mock', 'warn'], rule: ['Vendor rule', 'rule'], human: ['Reviewed', 'human'], offline: ['Model offline', 'warn'] };
+const srcChip = (s) => { const [l, c] = SRC_CHIP[s] || [s, '']; return `<span class="chip ${c}">${esc(l)}</span>`; };
+
+function acctOptions(dir, selected) {
+  const ok = COA.accounts.filter((a) => !a.system && a.code !== '9999' && a.dirs.includes(dir));
+  return `<option value="">Choose an account</option>` + ok.map((a) => `<option value="${a.code}" ${a.code === selected ? 'selected' : ''}>${a.code} ${esc(a.name)}</option>`).join('');
+}
+const vatOptions = (sel) => Object.keys(COA.vatCodes).map((k) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(VAT_LABEL[k] || k)}</option>`).join('');
+const fieldsHtml = (dir, r) => `<div class="fields">
+  <label class="field"><span>Account</span><select class="acc">${acctOptions(dir, r.account === '9999' ? '' : r.account)}</select></label>
+  <label class="field"><span>VAT treatment</span><select class="vat">${vatOptions(r.vat)}</select></label>
+  <label class="field"><span>Vendor name</span><input class="cp" type="text" placeholder="Optional" value="${esc(r.counterparty)}"></label></div>`;
+const readFields = (root) => ({ account: $('.acc', root).value, vat: $('.vat', root).value, counterparty: $('.cp', root).value, remember: $('.rem', root).checked });
+
+// ---------------------------------------------------------------- chrome (menu, status, theme)
+function buildNav(active) {
+  let html = '', group = '';
+  for (const [id, p] of Object.entries(PAGES)) {
+    if (p.group !== group) { group = p.group; html += `<div class="nav-group">${group}</div>`; }
+    const badge = id === 'review' && stats.review ? `<span class="badge">${stats.review}</span>` : '';
+    html += `<a href="#${id}" ${id === active ? 'aria-current="page"' : ''}>${p.icon}<span>${p.title}</span>${badge}</a>`;
+  }
+  $('#nav').innerHTML = html;
+}
+// ---------------------------------------------------------------- model status (live, free to poll)
+const TIPS = [
+  'The model never sees or writes an amount. Plain code does all the maths, so the books always balance.',
+  'Fix one vendor once and every other line from that vendor is corrected too. Try it in the review queue.',
+  'The same 3B model gets 4.3% of lines fully right before fine-tuning and 94.0% after.',
+  'Doubtful lines never reach the ledger unchecked. They wait in the review queue for you.',
+  'The GPU sleeps when nobody is using it. That keeps this demo free to run, and it is why the first start takes a couple of minutes.',
+  'Every correction you make is saved in the exact format used to train the model.',
+  'Posted entries are never edited. A correction voids the old entry and posts a new one, with an audit trail.',
+];
+let MS = null, msAt = 0, msPoll = null, wakeAsked = false, lastPhase = null, lastModelHtml = '', lastBannerHtml = '';
+const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const roughMinutes = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return `about ${m} ${m === 1 ? 'minute' : 'minutes'}`; };
+
+/** The last server snapshot, moved forward by the time that has passed since we received it. */
+function liveModel() {
+  if (!MS) return null;
+  const d = Date.now() - msAt, s = { ...MS };
+  if (s.elapsedMs != null) s.elapsedMs += d;
+  if (s.idleExpiresInMs != null) { s.idleExpiresInMs -= d; if (s.phase === 'ready' && s.idleExpiresInMs <= 0) s.phase = 'asleep'; }
+  return s;
+}
+
+function paintModel() {
+  const s = liveModel();
+  const el = $('#model');
+  if (!s) { el.className = 'model'; el.innerHTML = '<span class="dot"></span><div class="mtext"><b>Checking the model</b><span>&nbsp;</span></div>'; return; }
+  const pct = s.elapsedMs != null ? Math.min(95, (s.elapsedMs / s.estimateMs) * 100) : 0;
+  const over = s.elapsedMs != null && s.elapsedMs > s.estimateMs;
+  let cls, html;
+  if (s.phase === 'mock') { cls = 'warn'; html = '<b>Mock classifier</b><span>Not the fine-tuned model</span>'; }
+  else if (s.phase === 'ready') { cls = 'ok'; html = `<b>Model ready</b><span>Stays warm for ${mmss(s.idleExpiresInMs)} without use</span>`; }
+  else if (s.phase === 'waking') {
+    cls = 'warn pulse';
+    html = `<b>Waking the model</b><span><span class="mtimer">${mmss(s.elapsedMs)}</span> ${over ? 'and counting' : `of ${roughMinutes(s.estimateMs)}`}</span><div class="mbar ${over ? 'indet' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+  } else if (s.phase === 'failed') { cls = 'bad'; html = `<b>Cannot reach the model</b><span>${esc(s.error || 'Unknown error')}</span><button class="btn secondary sm" data-act="wake" type="button">Try again</button>`; }
+  else { cls = 'idle'; html = `<b>Model asleep</b><span>It wakes on its own when you upload, or you can start it now (${roughMinutes(s.estimateMs)}).</span><button class="btn secondary sm" data-act="wake" type="button">Wake it up</button>`; }
+  const full = `${cls}|<span class="dot ${cls.includes('pulse') ? 'pulse' : ''}"></span><div class="mtext">${html}</div>`;
+  if (full !== lastModelHtml) { lastModelHtml = full; el.className = `model ${cls}`; el.innerHTML = full.slice(cls.length + 1); }
+  paintBanner(s, pct, over);
+}
+
+function paintBanner(s, pct, over) {
+  const b = $('#modelBanner');
+  if (!b) { lastBannerHtml = ''; return; }
+  let html = '';
+  if (s.phase === 'waking') {
+    const sec = Math.floor(s.elapsedMs / 1000), tip = TIPS[Math.floor(sec / 8) % TIPS.length];
+    const stage = over ? 'Taking a little longer than usual. Cold starts vary, so hang tight.' : pct < 30 ? 'Starting up a GPU.' : pct < 85 ? 'Loading the model into GPU memory.' : 'Almost ready.';
+    html = `<div class="wake-grid"><div class="wake-timer"><span class="t">${mmss(s.elapsedMs)}</span><span class="sub">${over ? 'still going' : `of ${roughMinutes(s.estimateMs)}`}</span></div>
+      <div><h2>Waking up the model</h2><p class="stage">${stage}</p>
+      <p class="muted" style="margin:0">You can start an upload now. It begins the moment the model is ready.</p>
+      <div class="mbar ${over ? 'indet' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <p class="tip"><b>While you wait:</b> ${esc(tip)}</p></div></div>`;
+  } else if (s.phase === 'asleep') {
+    html = `<div class="wake-grid"><div class="wake-timer"><span class="t">${mmss(s.estimateMs)}</span><span class="sub">usual wake-up time</span></div>
+      <div><h2>The model is asleep</h2><p class="muted" style="margin:0">The GPU sleeps when nobody is using it, which keeps this demo free to run. It wakes by itself when you upload, or you can start it now.</p>
+      <div class="row-actions"><button class="btn" data-act="wake" type="button">Wake it up now</button></div></div></div>`;
+  } else if (s.phase === 'failed') {
+    html = `<div class="wake-grid"><div class="wake-timer"><span class="t">!</span></div>
+      <div><h2>Cannot reach the model</h2><p class="muted" style="margin:0">${esc((s.error || 'The model is not responding right now.').replace(/\.$/, ''))}. You can still upload: lines are held for review instead of being guessed.</p>
+      <div class="row-actions"><button class="btn" data-act="wake" type="button">Try again</button></div></div></div>`;
+  }
+  b.classList.toggle('bad', s.phase === 'failed');
+  b.hidden = !html;
+  if (html !== lastBannerHtml) { lastBannerHtml = html; b.innerHTML = html; }
+}
+
+async function pollModel() {
+  clearTimeout(msPoll);
+  try { MS = await api('/api/model/status'); msAt = Date.now(); } catch (e) { /* keep showing the last known state */ }
+  const phase = MS && MS.phase;
+  if (lastPhase === 'waking' && phase === 'ready') toast(MS.lastWakeMs ? `The model is ready. It woke up in ${mmss(MS.lastWakeMs)}.` : 'The model is ready.');
+  lastPhase = phase;
+  paintModel();
+  // The first time someone opens the app and the GPU is asleep, start waking it so it is warm by the time they upload.
+  if (MS && MS.mode === 'live' && phase === 'asleep' && !wakeAsked) { wakeAsked = true; return wakeModel(true); }
+  msPoll = setTimeout(pollModel, phase === 'waking' ? 1000 : 10000);
+}
+
+async function wakeModel(auto) {
+  try { MS = await api('/api/model/wake', { body: {} }); msAt = Date.now(); }
+  catch (e) { toast(auto ? `${e.message}` : e.message); }
+  pollModel();
+}
+
+function startModelStatus() {
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-act="wake"]')) { e.preventDefault(); wakeModel(false); } });
+  setInterval(paintModel, 1000); // smooth timer between polls, no network
+  pollModel();
+}
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('ledger-theme', t); } catch (e) { /* storage unavailable */ }
+  $('#theme').innerHTML = t === 'dark' ? `${ICON.sun}<span>Switch to light mode</span>` : `${ICON.moon}<span>Switch to dark mode</span>`;
+}
+function setDrawer(open) { $('#side').classList.toggle('open', open); $('#scrim').classList.toggle('show', open); }
+
+// ---------------------------------------------------------------- account
+function renderAccount() {
+  const el = $('#account');
+  if (!ME) { el.innerHTML = ''; return; }
+  if (ME.guest) {
+    el.innerHTML = `<b>Guest workspace</b><span>Private to this browser. Deleted after ${ME.limits.guestTtlDays} days without use.</span>
+      <button class="btn secondary sm" id="saveBtn" type="button">Save my work</button><a id="loginLink">Log in to an existing account</a>`;
+    $('#saveBtn').onclick = () => openAuth('signup');
+    $('#loginLink').onclick = () => openAuth('login');
+  } else {
+    el.innerHTML = `<b>${esc(ME.email)}</b><span>Your workspace is saved to this account.</span><button class="btn secondary sm" id="logoutBtn" type="button">Log out</button>`;
+    $('#logoutBtn').onclick = async () => { await api('/api/auth/logout', { body: {} }); lastImport = null; toast('Logged out'); location.hash = 'import'; render(); };
+  }
+}
+function openAuth(mode) {
+  authMode = mode;
+  const signup = mode === 'signup';
+  $('#authTitle').textContent = signup ? 'Save your work' : 'Log in';
+  $('#authLead').textContent = signup ? 'Create a free account to keep this workspace, with everything you have imported, and to raise your daily limit to ' + ME.limits.userCap + ' lines.' : 'Logging in switches to the workspace saved on your account.';
+  $('#authSubmit').textContent = signup ? 'Create account' : 'Log in';
+  $('#authSwitch').textContent = signup ? 'I already have an account' : 'Create an account instead';
+  $('#authPass').autocomplete = signup ? 'new-password' : 'current-password';
+  $('#authHint').textContent = signup ? 'At least 8 characters.' : '';
+  $('#authErr').hidden = true;
+  $('#authDlg').showModal();
+  $('#authEmail').focus();
+}
+$('#authSwitch').onclick = () => openAuth(authMode === 'signup' ? 'login' : 'signup');
+$('#authCancel').onclick = () => $('#authDlg').close();
+$('#authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = $('#authSubmit'); btn.disabled = true; $('#authErr').hidden = true;
+  try {
+    await api(`/api/auth/${authMode}`, { body: { email: $('#authEmail').value, password: $('#authPass').value } });
+    $('#authDlg').close(); $('#authPass').value = '';
+    toast(authMode === 'signup' ? 'Account created. Your work is saved.' : 'Logged in.');
+    lastImport = null; render();
+  } catch (err) { $('#authErr').textContent = err.message; $('#authErr').hidden = false; }
+  btn.disabled = false;
+};
+
+// ---------------------------------------------------------------- router
+async function render() {
+  const id = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'import';
+  const p = PAGES[id];
+  document.title = `${p.title} - Ledger AI`;
+  $('#pageTitle').textContent = p.title;
+  $('#pageDesc').textContent = p.desc;
+  setDrawer(false);
+  buildNav(id);
+  const page = $('#page');
+  page.innerHTML = '<div class="loading">Loading</div>';
+  try {
+    ME = await api('/api/auth/me');
+    renderAccount();
+    stats = await api('/api/stats');
+    buildNav(id);
+    await p.render(page);
+  } catch (e) { page.innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+}
+
+// ---------------------------------------------------------------- import
+const statsStrip = () => `<div class="strip">${[['Transactions', stats.total], ['Auto-posted', stats.autoPosted], ['In review', stats.review], ['Human-verified', stats.verified], ['Model fixes', stats.corrections], ['Vendor rules', stats.rules]]
+  .map(([l, v]) => `<div><b>${v ?? 0}</b><span>${l}</span></div>`).join('')}</div>`;
+
+function importSummary() {
+  if (!lastImport) return '';
+  const r = lastImport;
+  const errs = (r.errors || []).slice(0, 5).map((e) => `Line ${e.line}: ${esc(e.msg)}`).join('<br>');
+  return `<div class="alert ok">Imported ${r.imported} lines. ${r.posted} posted automatically, ${r.review} sent to review.${r.duplicates ? ` ${r.duplicates} duplicates skipped.` : ''}</div>
+    ${errs ? `<div class="alert warn"><b>${r.errors.length} rows skipped</b><br>${errs}</div>` : ''}`;
+}
+
+async function pageImport(page) {
+  page.innerHTML = `${statsStrip()}
+  <section class="panel wake" id="modelBanner" hidden></section>
+  <section class="panel">
+    <h2>Upload a bank statement</h2>
+    <p class="muted">Use a CSV with a date, a description and either one Amount column (negative means money out) or separate Debit and Credit columns. Dates like 03/10/2026 are read day first.</p>
+    <label class="drop" id="drop"><input id="file" type="file" accept=".csv,text/csv" hidden>${ICON.upload}<strong>Choose a CSV file</strong><span class="muted">or drop it here</span></label>
+    <div class="actions"><button class="btn" id="sample" type="button">Try the sample statement</button>
+      <span class="muted">Today: ${ME.limits.used} of ${ME.limits.cap} lines used${ME.guest ? `. A free account raises this to ${ME.limits.userCap}.` : '.'}</span></div>
+    <div id="status">${importSummary()}</div>
+  </section>
+  <section class="panel"><h2>How a line gets posted</h2>
+    <ol class="steps">
+      <li><div>Vendors you have confirmed before are posted straight from vendor memory.</div></li>
+      <li><div>Everything else goes to the fine-tuned model. It returns only an account, a VAT code and a vendor name, and never touches the amounts.</div></li>
+      <li><div>The ledger engine checks the answer, works out the VAT and builds a balanced journal entry.</div></li>
+      <li><div>Lines the model is unsure about wait in the review queue. Correct one, tick Remember this vendor, and the matching lines are fixed too.</div></li>
+    </ol></section>
+  <div class="danger"><button class="link-danger" id="reset" type="button">Reset all data</button><span class="muted">Clears your workspace: every entry, vendor rule and correction. Your daily usage is not reset.</span></div>`;
+
+  paintModel();
+  const run = async (fn) => {
+    const t0 = Date.now();
+    $('#status').innerHTML = '<div class="alert warn" id="uploadWait"></div>';
+    const tickUpload = () => {
+      const el = $('#uploadWait'); if (!el) return;
+      const s = liveModel();
+      el.innerHTML = `Classifying your lines <b class="mtimer">${mmss(Date.now() - t0)}</b>${s && s.phase === 'waking' ? '. The model is still waking up, so this first upload takes a little longer. It carries on by itself.' : '.'}`;
+    };
+    tickUpload();
+    const uploadTimer = setInterval(tickUpload, 1000);
+    $$('button', page).forEach((b) => (b.disabled = true));
+    try {
+      lastImport = await fn();
+      toast(`Imported ${lastImport.imported} lines`);
+      go(lastImport.review ? 'review' : 'ledger');
+    } catch (e) { $('#status').innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; $$('button', page).forEach((b) => (b.disabled = false)); }
+    finally { clearInterval(uploadTimer); }
+  };
+  const readFile = (f) => { if (!f) return; const rd = new FileReader(); rd.onload = () => run(() => api('/api/upload', { body: { csv: rd.result, filename: f.name } })); rd.readAsText(f); };
+  $('#sample').onclick = () => run(() => api('/api/sample', { body: {} }));
+  $('#file').onchange = (e) => readFile(e.target.files[0]);
+  const drop = $('#drop');
+  ['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => readFile(e.dataTransfer.files[0]));
+  $('#reset').onclick = async () => {
+    if (!confirm('Delete all entries, vendor rules and corrections?')) return;
+    await api('/api/reset', { body: {} });
+    lastImport = null; toast('All data cleared'); render();
+  };
+}
+
+// ---------------------------------------------------------------- review queue
+async function pageReview(page) {
+  await ensureCOA();
+  const rows = await api('/api/entries?status=review');
+  if (!rows.length) {
+    page.innerHTML = `<div class="empty"><h2>Nothing is waiting for review</h2><p>Every line is posted. Import a statement to see the model work.</p><a class="btn" href="#import" style="text-decoration:none">Import a statement</a></div>`;
+    return;
+  }
+  page.innerHTML = `<div class="list">` + rows.map((r) => {
+    const dir = r.cents > 0 ? 'in' : 'out';
+    const sugg = r.account === '9999'
+      ? 'No confident suggestion. Choose an account below.'
+      : `Suggested: <b>${esc(r.account)} ${esc(r.accountName)}</b> with ${esc(VAT_CHIP[r.vat] || r.vat)}.`;
+    return `<article class="item" data-id="${r.id}">
+      <div class="item-head"><div><div class="item-title">${esc(r.description)}</div>
+        <div class="item-sub"><span>${esc(fmtDate(r.date))}</span>${srcChip(r.source)}${r.reason ? `<span class="chip warn">${esc(r.reason)}</span>` : ''}</div></div>
+        <div class="amount ${r.cents < 0 ? 'neg' : 'pos'}">${r.cents < 0 ? '&minus;' : '+'}${fmt(Math.abs(r.cents))} <small>AED</small></div></div>
+      <p class="suggest">${sugg}</p>
+      ${fieldsHtml(dir, r)}
+      <div class="item-foot"><label class="check"><input class="rem" type="checkbox" checked> Remember this vendor</label><button class="btn post" type="button">Post entry</button></div>
+    </article>`;
+  }).join('') + `</div>`;
+  $$('.item', page).forEach((c) => {
+    $('.post', c).onclick = async () => {
+      try {
+        const r = await api(`/api/entries/${c.dataset.id}/resolve`, { body: readFields(c) });
+        const extra = (r.alsoPosted || 0) + (r.alsoCorrected || 0);
+        toast(r.remembered ? `Posted. Vendor remembered${extra ? `, ${extra} other lines updated` : ''}.` : r.rememberSkipped ? 'Posted. The description was too generic to remember.' : 'Posted.');
+        render();
+      } catch (e) { toast(e.message); }
+    };
+  });
+}
+
+// ---------------------------------------------------------------- ledger
+async function pageLedger(page) {
+  await ensureCOA();
+  const rows = await api('/api/ledger');
+  if (!rows.length) {
+    page.innerHTML = `<div class="empty"><h2>No entries posted yet</h2><p>Import a bank statement and posted entries appear here.</p><a class="btn" href="#import" style="text-decoration:none">Import a statement</a></div>`;
+    return;
+  }
+  const usedAccts = [...new Set(rows.flatMap((r) => r.lines.map((l) => l.account)))].sort();
+  page.innerHTML = `<div class="toolbar">
+      <label class="search">${ICON.search}<input id="q" type="search" placeholder="Search description or vendor" aria-label="Search entries"></label>
+      <select id="fAcc" aria-label="Filter by account"><option value="">All accounts</option>${usedAccts.map((a) => `<option value="${a}">${a} ${esc(COA.accounts.find((x) => x.code === a).name)}</option>`).join('')}</select>
+      <div class="seg" id="seg" role="group" aria-label="Filter by source"><button type="button" data-s="" class="on">All</button><button type="button" data-s="model">Model</button><button type="button" data-s="rule">Vendor rule</button><button type="button" data-s="human">Reviewed</button></div>
+      <span class="count" id="count"></span></div>
+    <div id="entries"></div>`;
+  const st = { q: '', acct: '', src: '' };
+
+  const draw = () => {
+    const q = st.q.trim().toLowerCase();
+    const list = rows.filter((r) =>
+      (!q || r.description.toLowerCase().includes(q) || (r.counterparty || '').toLowerCase().includes(q)) &&
+      (!st.acct || r.lines.some((l) => l.account === st.acct)) &&
+      (!st.src || (st.src === 'model' ? ['model', 'mock'].includes(r.source) : r.source === st.src)));
+    $('#count').textContent = `${list.length} of ${rows.length} entries`;
+    if (!list.length) { $('#entries').innerHTML = `<div class="empty"><h2>No entries match</h2><p>Try a different search or clear the filters.</p></div>`; return; }
+    let html = '', month = '';
+    const monthCount = {};
+    list.forEach((r) => { const k = r.date.slice(0, 7); monthCount[k] = (monthCount[k] || 0) + 1; });
+    for (const r of list) {
+      if (r.date.slice(0, 7) !== month) {
+        month = r.date.slice(0, 7);
+        html += `<div class="month"><h3>${esc(monthName(r.date))}</h3><span>${monthCount[month]} ${monthCount[month] === 1 ? 'entry' : 'entries'}</span></div>`;
+      }
+      const dir = r.cents > 0 ? 'in' : 'out';
+      const d = dateParts(r.date);
+      html += `<article class="entry" data-id="${r.id}">
+        <div class="e-head">
+          <div class="e-date"><b>${d.d}</b>${esc(d.dt.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }))}</div>
+          <div><div class="e-desc">${esc(r.description)}</div>
+            <div class="e-meta">${srcChip(r.source)}<span class="chip">${esc(VAT_CHIP[r.vat] || r.vat)}</span>${r.parentId ? '<span class="chip">Corrected</span>' : ''}${r.counterparty ? `<span class="chip">${esc(r.counterparty)}</span>` : ''}</div></div>
+          <div class="e-amt ${r.cents < 0 ? 'neg' : 'pos'}">${r.cents < 0 ? '&minus;' : '+'}${fmt(Math.abs(r.cents))}<small>AED, bank</small></div>
+          <button class="btn secondary sm fix" type="button">Fix</button>
+        </div>
+        <table class="journal"><thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>
+          ${r.lines.map((l) => `<tr class="${l.credit ? 'cr' : 'dr'}"><td><span class="code">${esc(l.account)}</span>${esc(l.name)}</td><td class="num">${l.debit ? fmt(l.debit) : ''}</td><td class="num">${l.credit ? fmt(l.credit) : ''}</td></tr>`).join('')}
+        </tbody></table>
+        <div class="editor" hidden>${fieldsHtml(dir, r)}
+          <div class="item-foot"><label class="check"><input class="rem" type="checkbox" checked> Remember this vendor and correct its other unverified lines</label><button class="btn save" type="button">Save correction</button></div></div>
+      </article>`;
+    }
+    $('#entries').innerHTML = html;
+    $$('.entry', page).forEach((c) => {
+      $('.fix', c).onclick = () => { const ed = $('.editor', c); ed.hidden = !ed.hidden; };
+      $('.save', c).onclick = async () => {
+        try {
+          const r = await api(`/api/entries/${c.dataset.id}/resolve`, { body: readFields($('.editor', c)) });
+          toast(r.remembered ? `Correction saved. Vendor remembered${r.alsoCorrected ? `, ${r.alsoCorrected} other lines corrected` : ''}${r.alsoPosted ? `, ${r.alsoPosted} waiting lines posted` : ''}.` : r.rememberSkipped ? 'Correction saved. The description was too generic to remember.' : 'Correction saved.');
+          render();
+        } catch (e) { toast(e.message); }
+      };
+    });
+  };
+  $('#q').oninput = (e) => { st.q = e.target.value; draw(); };
+  $('#fAcc').onchange = (e) => { st.acct = e.target.value; draw(); };
+  $$('#seg button').forEach((b) => (b.onclick = () => { st.src = b.dataset.s; $$('#seg button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+  draw();
+}
+
+// ---------------------------------------------------------------- trial balance
+const TYPE_ORDER = [['asset', 'Assets'], ['liability', 'Liabilities'], ['equity', 'Equity'], ['income', 'Income'], ['expense', 'Expenses'], ['suspense', 'Suspense, needs review']];
+async function pageTB(page) {
+  await ensureCOA();
+  const t = await api('/api/trial-balance');
+  if (!t.rows.length) {
+    page.innerHTML = `<div class="empty"><h2>Nothing to total yet</h2><p>The trial balance fills in as entries are posted.</p><a class="btn" href="#import" style="text-decoration:none">Import a statement</a></div>`;
+    return;
+  }
+  const typeOf = (code) => COA.accounts.find((a) => a.code === code).type;
+  const max = Math.max(...t.rows.map((r) => Math.max(r.debit, r.credit)), 1);
+  const cell = (v, kind) => v ? `<span class="bar ${kind}" style="width:calc((100% - 40px) * ${Math.max(v / max, 0.03).toFixed(4)})"></span><span class="v">${fmt(v)}</span>` : '<span class="v muted">&ndash;</span>';
+  let body = '';
+  for (const [type, label] of TYPE_ORDER) {
+    const group = t.rows.filter((r) => typeOf(r.account) === type);
+    if (!group.length) continue;
+    body += `<tr class="group"><th colspan="3">${label}</th></tr>` +
+      group.map((r) => `<tr><td><span class="code">${esc(r.account)}</span>${esc(r.name)}</td><td class="num">${cell(r.debit, 'dr')}</td><td class="num">${cell(r.credit, 'cr')}</td></tr>`).join('');
+  }
+  const diff = t.totalDebit - t.totalCredit;
+  page.innerHTML = `<div class="figures">
+      <div><span>Total debits</span><b>${fmt(t.totalDebit)}</b></div>
+      <div><span>Total credits</span><b>${fmt(t.totalCredit)}</b></div>
+      <div class="${t.balanced ? 'ok' : 'bad'}"><span>Difference</span><b>${fmt(Math.abs(diff))}</b></div></div>
+    <div class="tablewrap"><table class="tb"><thead><tr><th>Account</th><th class="num">Debit (AED)</th><th class="num">Credit (AED)</th></tr></thead><tbody>
+      ${body}
+      <tr class="total"><td>Total</td><td class="num">${fmt(t.totalDebit)}</td><td class="num">${fmt(t.totalCredit)}</td></tr>
+    </tbody></table></div>
+    <div class="banner ${t.balanced ? 'ok' : 'bad'}">${t.balanced ? `${ICON.check}<span>The books balance. Debits equal credits.</span>` : `${ICON.alert}<span>The books do not balance. This should be impossible, so check the audit log.</span>`}</div>
+    <p class="muted" style="margin-top:12px">Only posted entries are counted. Lines waiting in the review queue are excluded until a person approves them.</p>`;
+}
+
+// ---------------------------------------------------------------- model results
+async function pageResults(page) {
+  const r = await api('/api/results');
+  const [base, ft] = r.models;
+  const bars = [['Exact match', 'exact_match'], ['Auto-post precision', 'auto_post_precision'], ['Account accuracy', 'account_acc'], ['Unseen vendors, exact match', 'unseen_vendor_exact']];
+  const rows = [['Exact match', 'exact_match', '%'], ['Auto-post precision', 'auto_post_precision', '%'], ['Account accuracy', 'account_acc', '%'], ['VAT accuracy', 'vat_acc', '%'], ['Valid, balanced entries', 'balanced', '%'],
+    ['Unseen vendors, exact match', 'unseen_vendor_exact', '%'], ['Seen vendors, exact match', 'seen_vendor_exact', '%'], ['Median latency (seconds)', 'p50_latency_s', '']];
+  const val = (m, k, u) => (m[k] == null ? '&ndash;' : `${m[k]}${u}`);
+  const delta = (k, u) => (u && base[k] != null && ft[k] != null ? `<span class="delta">+${(ft[k] - base[k]).toFixed(1)}</span>` : '<span class="muted">&ndash;</span>');
+  page.innerHTML = `<section class="panel"><h2>Same model, before and after fine-tuning: ${base.exact_match}% to ${ft.exact_match}% exact match</h2>
+      <p class="muted">${esc(r.setup)}</p>
+      <div class="legend"><span><i class="c-base"></i>${esc(base.tag)}</span><span><i class="c-ft"></i>${esc(ft.tag)}</span></div>
+      ${bars.map(([l, k]) => `<div class="pair"><div class="pair-label">${l}</div><div>
+        <div class="track"><i class="c-base" style="width:${base[k]}%"></i><b>${base[k]}%</b></div>
+        <div class="track"><i class="c-ft" style="width:${ft[k]}%"></i><b>${ft[k]}%</b></div></div></div>`).join('')}</section>
+    <div class="tablewrap" style="margin-bottom:16px"><table class="rtable"><thead><tr><th>Metric</th><th class="num">${esc(base.tag)}</th><th class="num">${esc(ft.tag)}</th><th class="num">Change (points)</th></tr></thead><tbody>
+      ${rows.map(([l, k, u]) => `<tr><td>${l}</td><td class="num">${val(base, k, u)}</td><td class="num hl">${val(ft, k, u)}</td><td class="num">${delta(k, u)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <section class="panel"><h2>Read this before trusting the numbers</h2><ul class="cav">${r.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>
+    <section class="panel"><h2>Correction loop</h2><p class="muted">Every line a person verifies is saved in the exact training format. Download it and append it to train.jsonl for the next fine-tune.</p>
+      <a class="btn secondary" href="/api/corrections.jsonl" style="text-decoration:none">Download corrections.jsonl (${stats.verified ?? 0} verified lines)</a></section>`;
+}
+
+// ---------------------------------------------------------------- boot
+$('#brandMark').innerHTML = ICON.mark;
+$('#menuBtn').innerHTML = ICON.menu;
+$('#menuBtn').onclick = () => setDrawer(true);
+$('#scrim').onclick = () => setDrawer(false);
+$('#theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+window.addEventListener('hashchange', render);
+startModelStatus();
+render();
+</script>
+</body>
+</html>
